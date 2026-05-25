@@ -1,0 +1,12 @@
+.git
+__pycache__
+*.pyc
+.venv
+venv
+.env
+notebooks
+data
+runs
+logs
+reports
+*.ipynb_checkpoints
