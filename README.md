@@ -1,71 +1,163 @@
-# Brain Tumor Detection with YOLOv11
+---
+title: Brain Tumor Detection API
+emoji: 🧠
+colorFrom: blue
+colorTo: purple
+sdk: docker
+app_port: 7860
+suggested_hardware: cpu-basic
+---
 
-This project demonstrates a fine-tuned **YOLOv11** model for detecting brain tumors in MRI/CT scan images. It includes a training notebook and an interactive web-based inference interface built with **Gradio**.
+# Brain Tumor Detection with YOLO11
 
-## 🌟 Features
+This project demonstrates a fine-tuned YOLO11 model for detecting brain tumors in MRI/CT scan images. It includes the original Gradio inference UI, a training notebook, and a deployable FastAPI backend suitable for Hugging Face Docker Spaces and external portfolio usage.
 
-- **State-of-the-art Detection**: Utilizes the YOLOv11 architecture fine-tuned for medical imaging.
-- **Interactive UI**: User-friendly web interface to upload images and visualize detection results instantly.
-- **Adjustable Parameters**: Real-time control over Confidence and NMS IoU thresholds.
-- **GPU Support**: Automatically detects and utilizes CUDA-enabled GPUs for faster inference.
+Medical disclaimer: This API is for educational and portfolio demonstration purposes only and is not a medical diagnosis tool.
 
-## 🛠️ Installation
+## Features
 
-### Prerequisites
+- YOLO11 brain tumor object detection using a fine-tuned model.
+- FastAPI service with `/health`, `/predict`, and Swagger docs at `/docs`.
+- Original Gradio UI preserved in `app/inference_ui.py`.
+- CUDA support when available, with CPU fallback.
+- Docker-ready deployment on `0.0.0.0:7860`.
 
-- Python 3.9 or higher
-- [Optional] CUDA-enabled GPU for faster training and inference
+## Installation
 
-### Steps
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/kailiang0120/Brain-Tumor-Detection-Yolo11.git
-   cd Brain-Tumor-Detection-Yolo11
-   ```
-
-2. **Install dependencies**
-   It is recommended to use a virtual environment.
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-## 🚀 Usage
-
-### Running the Inference UI
-
-To start the web application for tumor detection:
+### Gradio UI
 
 ```bash
+pip install -r requirements.txt
 python app/inference_ui.py
 ```
 
-After running the command, access the interface in your browser at:
-**http://127.0.0.1:7860**
+Open the UI at `http://127.0.0.1:7860`.
 
-### Training
+### API
 
-If you wish to retrain or fine-tune the model on your own dataset, refer to the Jupyter notebook located in:
-`notebooks/yolov11.ipynb`
-
-## 📂 Project Structure
-
-- **`app/`**: Contains the source code for the Gradio inference application.
-- **`configs/`**: Configuration files for the model and training.
-- **`data/`**: Directory for storing dataset images (train/val/test).
-- **`notebooks/`**: Jupyter notebooks used for data exploration and model training.
-- **`yolov11m_finetune.pt`**: The pre-trained/fine-tuned model weights.
-- **`requirements.txt`**: List of Python dependencies.
-
-## 🔧 Configuration
-
-The inference app supports environment variables for easy configuration:
-
-- `MODEL_PATH`: Path to the `.pt` model file (default: `yolov11m_finetune.pt`).
-- `PORT`: Port to run the Gradio app on (default: `7860`).
-- `HOST`: Host address (default: `127.0.0.1`).
-
-Example:
 ```bash
-MODEL_PATH=my_custom_model.pt PORT=8080 python app/inference_ui.py
+pip install -r requirements-api.txt
+uvicorn api.main:app --host 0.0.0.0 --port 7860
 ```
+
+Open the API docs at `http://127.0.0.1:7860/docs`.
+
+## Configuration
+
+- `MODEL_PATH`: Path to the YOLO `.pt` model file. Default: `yolov11m_finetune.pt`.
+- `MAX_LONG_SIDE`: Maximum input image long side before inference. Default: `1280`.
+- `HOST`: Host for local app runs. Default for Docker/API: `0.0.0.0`.
+- `PORT`: Port for local app runs. Default: `7860`.
+
+The API fails clearly if `MODEL_PATH` does not point to an existing model file.
+
+## API Deployment
+
+### Local API Run
+
+```bash
+pip install -r requirements-api.txt
+uvicorn api.main:app --host 0.0.0.0 --port 7860
+```
+
+### Docker Build
+
+```bash
+docker build -t brain-tumor-detection-api .
+```
+
+### Docker Run
+
+```bash
+docker run --rm -p 7860:7860 -e MODEL_PATH=yolov11m_finetune.pt brain-tumor-detection-api
+```
+
+### Hugging Face Spaces
+
+Create a Hugging Face Space with Docker SDK enabled. The included `Dockerfile` exposes port `7860` and starts:
+
+```bash
+uvicorn api.main:app --host 0.0.0.0 --port 7860
+```
+
+Keep `yolov11m_finetune.pt` in the repository or set `MODEL_PATH` to the deployed model path.
+
+### Health Check
+
+```bash
+curl http://127.0.0.1:7860/health
+```
+
+Expected output:
+
+```json
+{
+  "status": "ok",
+  "model_loaded": true,
+  "device": "cpu",
+  "model_path": "yolov11m_finetune.pt",
+  "medical_disclaimer": "This API is for educational and portfolio demonstration purposes only and is not a medical diagnosis tool."
+}
+```
+
+### Prediction
+
+```bash
+curl -X POST http://127.0.0.1:7860/predict \
+  -F "file=@sample.png" \
+  -F "conf_threshold=0.25" \
+  -F "iou_threshold=0.45" \
+  -F "return_image=true"
+```
+
+Expected output:
+
+```json
+{
+  "success": true,
+  "model": "YOLO11 Brain Tumor Detection",
+  "device": "cpu",
+  "conf_threshold": 0.25,
+  "iou_threshold": 0.45,
+  "detections": [
+    {
+      "class": "tumor",
+      "confidence": 0.95,
+      "bbox": {
+        "x_min": 0,
+        "y_min": 0,
+        "x_max": 100,
+        "y_max": 100
+      }
+    }
+  ],
+  "num_detections": 1,
+  "annotated_image_base64": "data:image/png;base64,...",
+  "medical_disclaimer": "This API is for educational and portfolio demonstration purposes only and is not a medical diagnosis tool."
+}
+```
+
+Set `return_image=false` to skip the base64 PNG response.
+
+### Smoke Test Script
+
+```bash
+python scripts/test_api.py --base-url http://127.0.0.1:7860
+python scripts/test_api.py --base-url http://127.0.0.1:7860 --image sample.png
+```
+
+## Project Structure
+
+- `api/`: FastAPI backend service.
+- `app/`: Gradio UI and shared inference core.
+- `configs/`: Model and training configuration files.
+- `notebooks/`: Jupyter notebook for training and experimentation.
+- `yolo11_finetune_eval/`: Evaluation artifacts.
+- `yolov11m_finetune.pt`: Fine-tuned model weights.
+- `requirements.txt`: Gradio UI dependencies.
+- `requirements-api.txt`: API deployment dependencies.
+- `Dockerfile`: Hugging Face Docker Space deployment entrypoint.
+
+## Training
+
+To retrain or fine-tune the model on your own dataset, refer to `notebooks/yolov11.ipynb`.

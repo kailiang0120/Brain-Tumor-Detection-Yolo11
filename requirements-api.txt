@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+python-multipart
+pillow>=10.3.0
+numpy
+opencv-python-headless>=4.9.0
+ultralytics>=8.2.0
+torch>=2.2.0
+torchvision>=0.17.0
